@@ -1291,6 +1291,7 @@ document.addEventListener('visibilitychange', () => {
 function openDownload(mode) {
   state.dlMode = state.track ? mode : 'area';
   $('#dl-mode-track').disabled = !state.track;
+  if (!state.dlAbort) $('#dl-progress').hidden = true;
   renderDlLayers();
   refreshDownload();
   refreshStorage();
@@ -1395,11 +1396,11 @@ async function refreshStorage() {
 }
 
 $('#dl-start').onclick = async () => {
+  if (state.dlAbort) return;
   const plan = currentPlan();
   const { tiles } = estimate(plan);
   if (!tiles) return;
   if (!navigator.onLine) { toast('Cal connexió a internet per descarregar els mapes'); return; }
-  await requestPersistence();
   const ctrl = new AbortController();
   state.dlAbort = ctrl;
   $('#dl-start').disabled = true;
@@ -1409,8 +1410,10 @@ $('#dl-start').onclick = async () => {
   bar.style.width = '0%';
   txt.textContent = 'Començant…';
   const wasTrack = state.dlMode === 'track' && state.track;
+  const buffer = Number($('#dl-buffer').value);
   const maxZoom = Number($('#dl-maxzoom').value);
   const layers = plan.map(p => p.def.id);
+  const byRegion = !!dlRegionOf();
   let area = null;
   if (!wasTrack) {
     const b = map.getBounds();
@@ -1422,36 +1425,54 @@ $('#dl-start').onclick = async () => {
       layers,
       minZoom: Math.max(10, Math.min(map.getZoom(), maxZoom)),
       maxZoom,
-      byRegion: !!dlRegionOf(),
+      byRegion,
     };
   }
-  const res = await download(plan, {
-    signal: ctrl.signal,
-    onProgress: ({ done, total, bytes, failed }) => {
-      bar.style.width = `${(done / total) * 100}%`;
-      txt.textContent = `${fmtInt(done)} de ${fmtInt(total)} · ${fmtBytes(bytes)} nous${failed ? ` · ${failed} errors` : ''}`;
-    },
-  });
-  state.dlAbort = null;
-  $('#dl-cancel').hidden = true;
-  if (res.aborted) {
-    txt.textContent = `Aturat. ${fmtInt(res.done)} de ${fmtInt(res.total)} guardades.`;
-  } else {
-    txt.textContent = res.failed
-      ? `Fet, però ${res.failed} tessel·les han fallat. Torna-ho a provar per completar-ho.`
-      : 'Fet! Ja pots fer servir aquests mapes sense cobertura.';
+  try {
+    await requestPersistence();
+    const res = await download(plan, {
+      signal: ctrl.signal,
+      onProgress: ({ done, total, bytes, failed }) => {
+        bar.style.width = `${(done / total) * 100}%`;
+        txt.textContent = `${fmtInt(done)} de ${fmtInt(total)} · ${fmtBytes(bytes)} nous${failed ? ` · ${failed} errors` : ''}`;
+      },
+    });
+    $('#dl-cancel').hidden = true;
+    if (res.aborted) {
+      txt.textContent = `Aturat. ${fmtInt(res.done)} de ${fmtInt(res.total)} guardades.`;
+      return;
+    }
     if (wasTrack && !res.failed) {
-      const rec = state.track.rec;
-      rec.offline = { at: Date.now(), layers, maxZoom, buffer: Number($('#dl-buffer').value), bytes: res.totalBytes, byRegion: !!dlRegionOf() };
-      await saveTrack(rec);
+      const offline = { at: Date.now(), layers, maxZoom, buffer, bytes: res.totalBytes, byRegion };
+      await saveTrack({ ...wasTrack.rec, offline });
+      wasTrack.rec.offline = offline;
     }
     if (area) {
       area.bytes = res.totalBytes;
-      store.set('areas', [...store.get('areas', []), area]);
+      const areas = store.get('areas', []);
+      const existing = areas.findIndex(a => a.bounds.join() === area.bounds.join()
+        && a.layers.join() === area.layers.join() && a.minZoom === area.minZoom
+        && a.maxZoom === area.maxZoom && !!a.byRegion === area.byRegion);
+      if (existing < 0) areas.push(area);
+      else areas[existing] = { ...areas[existing], bytes: area.bytes };
+      store.set('areas', areas);
     }
+    if (res.failed) {
+      txt.textContent = `Fet, però ${res.failed} tessel·les han fallat. Torna-ho a provar per completar-ho.`;
+      return;
+    }
+    $('#dl-progress').hidden = true;
+    if (!$('#sheet-download').hidden) closeSheets();
+    toast('Mapes guardats. Ja els pots fer servir sense cobertura.');
+  } catch (err) {
+    console.error('Error en desar els mapes', err);
+    txt.textContent = 'Hi ha hagut un error en desar els mapes. Torna-ho a provar.';
+  } finally {
+    state.dlAbort = null;
+    $('#dl-cancel').hidden = true;
+    refreshDownload();
+    refreshStorage();
   }
-  refreshDownload();
-  refreshStorage();
 };
 $('#dl-cancel').onclick = () => state.dlAbort?.abort();
 
