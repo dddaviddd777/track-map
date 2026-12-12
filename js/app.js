@@ -26,6 +26,7 @@ const state = {
   trackGroup: null,
   pos: null,              // { lat, lon, acc, heading, speed }
   compass: null,
+  headingUp: false,
   watchId: null,
   follow: false,
   progress: null,         // resultat de locateOnTrack
@@ -45,7 +46,7 @@ const map = L.map('map', {
   maxZoom: 19,
   minZoom: 5,
   worldCopyJump: false,
-  // Rotació (complement leaflet-rotate): només la controlem amb el botó de la brúixola
+  // leaflet-rotate aplica el gir. Gestionem els gestos més avall per separar-los del zoom.
   rotate: true,
   bearing: 0,
   rotateControl: false,
@@ -1182,21 +1183,70 @@ function updateHeading() {
   });
 }
 
-// ---------------------------------------------------------------- Orientació del mapa (nord amunt / on apunta el mòbil)
+// ---------------------------------------------------------------- Orientació del mapa (manual / brúixola)
 
 // Angle a la pantalla d'una direcció geogràfica (0 = nord), tenint en compte el gir del mapa
 function screenAngle(geoDeg) {
   return geoDeg + (map.getBearing?.() || 0);
 }
 
-const angleDiff = (a, b) => ((a - b + 540) % 360) - 180;   // diferència més curta, entre -180 i 180
+const angleDiff = (a, b) => (((a - b) % 360 + 540) % 360) - 180;   // diferència més curta, entre -180 i 180
+const mapEl = map.getContainer();
+const compassBtn = $('#btn-compass');
+const TURN_THRESHOLD = 6;   // graus de marge per poder fer zoom sense girar accidentalment
+let turn = null;
+
+function fingerAngle([a, b]) {
+  // L'ordre de la llista de tocs pot canviar durant el gest.
+  if (a.identifier > b.identifier) [a, b] = [b, a];
+  return Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180 / Math.PI;
+}
+
+// Deixem el zoom a Leaflet. El gir també ha de funcionar si la distància entre dits no canvia.
+mapEl.addEventListener('touchstart', e => {
+  turn = null;
+  if (state.headingUp || e.touches.length !== 2) return;
+  if (!Array.from(e.touches).every(t => mapEl.contains(t.target))) return;
+  turn = { angle: fingerAngle(e.touches), bearing: map.getBearing(), active: false };
+}, { passive: true });
+
+mapEl.addEventListener('touchmove', e => {
+  if (!turn || e.touches.length !== 2) return;
+  const delta = angleDiff(fingerAngle(e.touches), turn.angle);
+  if (!turn.active && Math.abs(delta) < TURN_THRESHOLD) return;
+  turn.active = true;
+  const bearing = turn.bearing + delta;
+  map.setBearing(Math.abs(angleDiff(bearing, 0)) < 2 ? 0 : bearing);
+}, { passive: true });
+
+function endTurn() { turn = null; }
+mapEl.addEventListener('touchend', endTurn);
+mapEl.addEventListener('touchcancel', endTurn);
+
+// Interceptem només Maj + roda, abans del zoom de Leaflet. Alguns navegadors envien deltaX.
+mapEl.addEventListener('wheel', e => {
+  if (!e.shiftKey || e.ctrlKey || e.metaKey) return;
+  L.DomEvent.stop(e);
+  const delta = e.deltaY || e.deltaX;
+  if (!state.headingUp && delta) map.setBearing(map.getBearing() + 5 * Math.sign(delta));
+}, { capture: true, passive: false });
+
+function updateCompassButton() {
+  const label = state.headingUp ? 'Desactivar la brúixola i posar el nord a dalt'
+    : map.getBearing() ? 'Posar el nord a dalt' : 'Activar la brúixola';
+  if (compassBtn.title !== label) {
+    compassBtn.title = label;
+    compassBtn.setAttribute('aria-label', label);
+  }
+}
+
 let orientRaf = 0, lastBearingSet = 0;
 
 function setHeadingUp(on) {
+  endTurn();
   state.headingUp = on;
-  const btn = $('#btn-compass');
-  btn.setAttribute('aria-pressed', String(on));
-  btn.setAttribute('aria-label', on ? 'Orientació del mapa: segons el mòbil' : 'Orientació del mapa: nord amunt');
+  compassBtn.setAttribute('aria-pressed', String(on));
+  updateCompassButton();
   if (on) {
     if (state.watchId == null) startGeo(); else startCompass();
     if (state.pos) { setFollow(true); map.setView([state.pos.lat, state.pos.lon], Math.max(map.getZoom(), 15)); }
@@ -1213,7 +1263,6 @@ function setHeadingUp(on) {
     cancelAnimationFrame(orientRaf);
     orientRaf = 0;
     map.setBearing(0);
-    afterRotate();
   }
 }
 
@@ -1230,20 +1279,24 @@ function orientLoop() {
   if (Math.abs(d) < 1.5) return;
   lastBearingSet = now;
   map.setBearing(current + d * 0.35);
-  afterRotate();
 }
 
-// Coses que s'han de redibuixar quan el mapa gira
-function afterRotate() {
+// El mateix esdeveniment per als girs amb els dits, la roda i la brúixola.
+map.on('rotate', () => {
   const b = map.getBearing() || 0;
-  $('#btn-compass .needle').style.transform = `rotate(${b}deg)`;
+  updateCompassButton();
+  compassBtn.querySelector('.needle').style.transform = `rotate(${b}deg)`;
   document.querySelectorAll('.trk-arrow svg[data-ang]').forEach(s => {
     s.style.transform = `rotate(${Number(s.dataset.ang) + b}deg)`;
   });
   updateHeading();
-}
+});
 
-$('#btn-compass').onclick = () => setHeadingUp(!state.headingUp);
+updateCompassButton();
+compassBtn.onclick = () => {
+  if (!state.headingUp && map.getBearing()) map.setBearing(0);
+  else setHeadingUp(!state.headingUp);
+};
 
 function setFollow(on) {
   state.follow = on;
