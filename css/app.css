@@ -26,6 +26,9 @@ svg { display: block; }
 [hidden] { display: none !important; }
 
 #map { position: fixed; inset: 0; background: #e8ece9; }
+#map.ctrl-rotate, #map.ctrl-rotate .leaflet-interactive, #map.ctrl-rotate .me-dot {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 14a10 10 0 0 1 19-2m0-6v6h-6M26 18a10 10 0 0 1-19 2m0 6v-6h6' stroke='white' stroke-width='5'/%3E%3Cpath d='M6 14a10 10 0 0 1 19-2m0-6v6h-6M26 18a10 10 0 0 1-19 2m0 6v-6h6' stroke='%231d2320' stroke-width='2.5'/%3E%3C/svg%3E") 16 16, ew-resize;
+}
 .leaflet-container { font: inherit; }
 .leaflet-control-attribution { font-size: 10px; }
 .leaflet-bottom.leaflet-left .leaflet-control-scale { margin-bottom: calc(10px + var(--tb-h, 0px) + var(--safe-b)); }

@@ -1223,13 +1223,47 @@ function endTurn() { turn = null; }
 mapEl.addEventListener('touchend', endTurn);
 mapEl.addEventListener('touchcancel', endTurn);
 
-// Interceptem només Maj + roda, abans del zoom de Leaflet. Alguns navegadors envien deltaX.
-mapEl.addEventListener('wheel', e => {
-  if (!e.shiftKey || e.ctrlKey || e.metaKey) return;
-  L.DomEvent.stop(e);
-  const delta = e.deltaY || e.deltaX;
-  if (!state.headingUp && delta) map.setBearing(map.getBearing() + 5 * Math.sign(delta));
-}, { capture: true, passive: false });
+// Ctrl + botó esquerre: gir horitzontal al voltant del centre, sense arrossegar el mapa.
+const DEGREES_PER_PIXEL = 0.5;
+let mouseTurn = null;
+
+function setCtrlRotation(enabled) {
+  mapEl.classList.toggle('ctrl-rotate', enabled && !state.headingUp);
+  if (!enabled && mouseTurn) {
+    if (mapEl.hasPointerCapture(mouseTurn.id)) mapEl.releasePointerCapture(mouseTurn.id);
+    mouseTurn = null;
+  }
+}
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Control') setCtrlRotation(true);
+});
+window.addEventListener('keyup', e => {
+  if (e.key === 'Control') setCtrlRotation(false);
+});
+window.addEventListener('blur', () => setCtrlRotation(false));
+
+mapEl.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'mouse' || e.button !== 0 || !e.ctrlKey) return;
+  if (e.target.closest('.leaflet-control, .leaflet-popup')) return;
+  L.DomEvent.stop(e);   // evita el mousedown que iniciaria el desplaçament de Leaflet
+  if (state.headingUp) return;
+  map.stop();
+  setCtrlRotation(true);
+  mapEl.setPointerCapture(e.pointerId);
+  mouseTurn = { id: e.pointerId, x: e.clientX, bearing: map.getBearing() };
+}, true);
+
+mapEl.addEventListener('pointermove', e => {
+  if (mouseTurn?.id !== e.pointerId) return;
+  if (!e.ctrlKey || !(e.buttons & 1)) return setCtrlRotation(false);
+  map.setBearing(mouseTurn.bearing + (e.clientX - mouseTurn.x) * DEGREES_PER_PIXEL);
+});
+
+// En deixar anar el botó o cancel·lar el gest, el navegador allibera la captura.
+mapEl.addEventListener('lostpointercapture', e => {
+  if (mouseTurn?.id === e.pointerId) mouseTurn = null;
+});
 
 function updateCompassButton() {
   const label = state.headingUp ? 'Desactivar la brúixola i posar el nord a dalt'
@@ -1244,6 +1278,7 @@ let orientRaf = 0, lastBearingSet = 0;
 
 function setHeadingUp(on) {
   endTurn();
+  setCtrlRotation(false);
   state.headingUp = on;
   compassBtn.setAttribute('aria-pressed', String(on));
   updateCompassButton();
@@ -1281,7 +1316,7 @@ function orientLoop() {
   map.setBearing(current + d * 0.35);
 }
 
-// El mateix esdeveniment per als girs amb els dits, la roda i la brúixola.
+// El mateix esdeveniment per als girs amb els dits, el ratolí i la brúixola.
 map.on('rotate', () => {
   const b = map.getBearing() || 0;
   updateCompassButton();
