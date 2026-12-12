@@ -11,7 +11,8 @@ App per seguir tracks de Wikiloc (GPX/KML) sobre mapes topogràfics (ICGC a Cata
 - **Noms al satèlit** (Catalunya): amb el satèlit posat, el botó *Aa* mostra o amaga els noms de pobles, cims, masies i camins. Per tenir-los sense cobertura, descarrega també «Satèlit amb noms» (ocupa unes 5 vegades més).
 - **La teva posició**: botó gran de baix. Un toc et centra i et segueix; si mous el mapa, deixa de seguir-te.
 - **Estat del GPS**: a dalt a l'esquerra, un punt verd (bo, ±15 m o menys), groc (acceptable) o vermell (feble) amb la precisió i, al costat, l'altitud on ets. Toca'l per veure'n el detall.
-- **Girar el mapa**. Amb la brúixola desactivada, gira dos dits sobre el mapa. Pots fer zoom alhora. A l'ordinador, mantén premuda la tecla **Ctrl** i arrossega amb el botó esquerre cap a la dreta o l'esquerra. El mapa gira sobre el centre de la pantalla i conserva l'orientació quan deixes anar el botó. La roda fa zoom i l'agulla vermella assenyala el nord.
+- **Zoom i gir al mòbil**. Separa o acosta dos dits per fer zoom. El mapa ignora petits girs involuntaris. Amb la brúixola desactivada, gira els dos dits per orientar el mapa. Si ja estàs fent zoom, fes un gir més marcat per combinar els dos gestos sense aixecar els dits.
+- **Girar a l'ordinador**. Mantén premuda la tecla **Ctrl** i arrossega amb el botó esquerre cap a la dreta o l'esquerra. El mapa gira sobre el centre de la pantalla i conserva l'orientació quan deixes anar el botó. La roda fa zoom i l'agulla vermella assenyala el nord.
 - **Brúixola**. Si has girat el mapa, toca el botó de la brúixola per posar el nord a dalt. Amb el nord a dalt, toca'l per orientar el mapa segons on apunta el mòbil. Torna-hi a tocar per recuperar el nord i el gir manual.
 - **Seguiment**: a la barra de baix veus els km fets i els que falten, la pujada i la baixada que queden, i un avís si t'allunyes més de 40 m del track.
 - **Perfil d'altitud**: toca'l o arrossega-hi el dit per veure aquell punt al mapa.
@@ -52,4 +53,5 @@ App per seguir tracks de Wikiloc (GPX/KML) sobre mapes topogràfics (ICGC a Cata
 
 - Web estàtica sense compilar: HTML, CSS i JavaScript, amb [Leaflet](https://leafletjs.com) 1.9.4 a `vendor/`.
 - Prova local: `py -m http.server 8080` i obre `http://localhost:8080`.
+- Per comprovar la detecció dels gestos amb Node.js, executa `node --test tests/gestures.test.mjs`.
 - Quan canviïs fitxers, puja `APP_CACHE` a `sw.js` (per exemple `app-v2`) perquè els mòbils agafin la versió nova.
