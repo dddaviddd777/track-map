@@ -1,6 +1,6 @@
 // Service worker: fa que l'app i els mapes funcionin sense connexió.
 // Quan canviïs fitxers de l'app, puja el número de versió perquè els mòbils s'actualitzin.
-const APP_CACHE = 'app-v17';
+const APP_CACHE = 'app-v18';
 const TILE_CACHE = 'tiles-v1';
 const TILE_HOSTS = ['geoserveis.icgc.cat', 's3.amazonaws.com', 'www.ign.es', 'data.geopf.fr',
   'a.tile.opentopomap.org', 'b.tile.opentopomap.org', 'c.tile.opentopomap.org'];
@@ -14,6 +14,7 @@ const APP_FILES = [
   './js/db.js',
   './js/elevation.js',
   './js/geo.js',
+  './js/gestures.js',
   './js/gpx.js',
   './js/layers.js',
   './js/offline.js',

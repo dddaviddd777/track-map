@@ -1,5 +1,6 @@
 import { getAllTracks, getTrack, saveTrack, deleteTrack, getAllPoints, savePoint, deletePoint } from './db.js';
 import { parseTrackFile } from './gpx.js';
+import { beginGesture } from './gestures.js';
 import { analyse, locateOnTrack, bearing, haversine, fmtDist, fmtEle, fmtInt, fmtBytes } from './geo.js';
 import { KINDS, DL_KINDS, REGIONS, DEFAULT_LAYER, TERRAIN_LAYER, layerById, defFor, regionAt, regionById, makeTileLayer } from './layers.js';
 import { elevationAt, elevationsFor } from './elevation.js';
@@ -1193,33 +1194,31 @@ function screenAngle(geoDeg) {
 const angleDiff = (a, b) => (((a - b) % 360 + 540) % 360) - 180;   // diferència més curta, entre -180 i 180
 const mapEl = map.getContainer();
 const compassBtn = $('#btn-compass');
-const TURN_THRESHOLD = 6;   // graus de marge per poder fer zoom sense girar accidentalment
 let turn = null;
 
-function fingerAngle([a, b]) {
-  // L'ordre de la llista de tocs pot canviar durant el gest.
-  if (a.identifier > b.identifier) [a, b] = [b, a];
-  return Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX) * 180 / Math.PI;
-}
-
-// Deixem el zoom a Leaflet. El gir també ha de funcionar si la distància entre dits no canvia.
+// En mode brúixola el zoom continua anant directament a Leaflet.
 mapEl.addEventListener('touchstart', e => {
   turn = null;
   if (state.headingUp || e.touches.length !== 2) return;
   if (!Array.from(e.touches).every(t => mapEl.contains(t.target))) return;
-  turn = { angle: fingerAngle(e.touches), bearing: map.getBearing(), active: false };
+  turn = { move: beginGesture(e.touches), bearing: map.getBearing(), rotated: false };
 }, { passive: true });
 
 mapEl.addEventListener('touchmove', e => {
   if (!turn || e.touches.length !== 2) return;
-  const delta = angleDiff(fingerAngle(e.touches), turn.angle);
-  if (!turn.active && Math.abs(delta) < TURN_THRESHOLD) return;
-  turn.active = true;
-  const bearing = turn.bearing + delta;
-  map.setBearing(Math.abs(angleDiff(bearing, 0)) < 2 ? 0 : bearing);
+  const { zoom, rotation } = turn.move(e.touches);
+  // leaflet-rotate escolta el moviment al document. Deixem passar sempre el final del gest.
+  if (!zoom) e.stopPropagation();
+  if (rotation == null) return;
+  turn.rotated = true;
+  map.setBearing(turn.bearing + rotation);
 }, { passive: true });
 
-function endTurn() { turn = null; }
+function endTurn() {
+  // Ajustem al nord només al final del gir per evitar salts mentre movem els dits.
+  if (turn?.rotated && Math.abs(angleDiff(map.getBearing(), 0)) < 2) map.setBearing(0);
+  turn = null;
+}
 mapEl.addEventListener('touchend', endTurn);
 mapEl.addEventListener('touchcancel', endTurn);
 
