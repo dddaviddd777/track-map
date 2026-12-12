@@ -26,6 +26,9 @@ svg { display: block; }
 [hidden] { display: none !important; }
 
 #map { position: fixed; inset: 0; background: #e8ece9; }
+#map.ctrl-rotate, #map.ctrl-rotate .leaflet-interactive, #map.ctrl-rotate .me-dot {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 14a10 10 0 0 1 19-2m0-6v6h-6M26 18a10 10 0 0 1-19 2m0 6v-6h6' stroke='white' stroke-width='5'/%3E%3Cpath d='M6 14a10 10 0 0 1 19-2m0-6v6h-6M26 18a10 10 0 0 1-19 2m0 6v-6h6' stroke='%231d2320' stroke-width='2.5'/%3E%3C/svg%3E") 16 16, ew-resize;
+}
 .leaflet-container { font: inherit; }
 .leaflet-control-attribution { font-size: 10px; }
 .leaflet-bottom.leaflet-left .leaflet-control-scale { margin-bottom: calc(10px + var(--tb-h, 0px) + var(--safe-b)); }
@@ -48,7 +51,7 @@ svg { display: block; }
   position: fixed; right: 17px; z-index: 1000; width: 48px; height: 48px;
   bottom: calc(100px + var(--tb-h, 0px) + var(--safe-b));
 }
-.fab-compass .needle { transform-origin: 12px 12px; transition: transform .12s linear; }
+.fab-compass .needle { transform-origin: 12px 12px; }
 .fab-compass .compass-n {
   position: absolute; top: 1px; left: 0; right: 0; text-align: center;
   font: 700 9px/1 system-ui, sans-serif; color: #d93025; pointer-events: none;

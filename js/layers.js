@@ -217,6 +217,7 @@ export function makeTileLayer(def) {
     minZoom: 5,
     crossOrigin: true,
     attribution: def.attr,
+    updateWhenIdle: false,  // leaflet-rotate ha de carregar les vores noves encara que només girem el mapa
     keepBuffer: 3,
   });
 }
